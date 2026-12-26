@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Google Sheets payment reminder script</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Free Google Sheets script that emails customers before and after an invoice is due, and stops when you mark it Paid.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1f16);--ink:light-dark(#1b1f1d,#e9f0ec);--soft:light-dark(#4a544f,#b4c4bb);--line:light-dark(#cfd6d2,#2f4a3d);--panel:light-dark(#edf1ef,#12301f);--link:light-dark(#0d5237,#ffd23f);--green:#0d5237;--sun:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}
+.in{max-width:1120px;margin:auto}
+h1,h2{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:900;line-height:1.08;letter-spacing:-.03em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:20px}
+h3{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;max-width:66ch}
+a{color:var(--link)}
+.top{background:var(--green);color:#fff;overflow:hidden}
+.top .in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.top p{font-size:19px;margin:18px 0 26px;color:#e3efe9}
+button,.btn{font:700 17px/1 "Helvetica Neue",Arial,sans-serif;min-height:50px;padding:0 24px;border-radius:8px;border:2px solid var(--sun);background:var(--sun);color:#1b1f1d;cursor:pointer}
+button.two{background:transparent;color:#fff;border-color:#fff}
+button:hover{filter:brightness(1.08)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #1b1f1d}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+.say{min-height:26px;margin:12px 0 0!important;font-size:16px!important}
+.mail{background:#fff;color:#1b1f1d;padding:24px 26px 28px;transform:rotate(2.5deg);box-shadow:-12px 14px 0 #07351f;max-width:400px;justify-self:center;width:90%}
+.mail span{display:block;color:#4a544f;padding-bottom:14px;border-bottom:2px solid #cfd6d2}
+.mail b{display:block;font-size:22px;line-height:1.25;margin:16px 0 10px}
+.mail p{font-size:17px;color:#1b1f1d;margin:0 0 10px}
+ol{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 48px}
+ol li{counter-increment:n;padding-left:56px;position:relative}
+ol li::before{content:counter(n);position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50%;background:var(--sun);color:#1b1f1d;font-weight:700;display:grid;place-items:center}
+ol p,.two p{margin:0}
+.panel{background:var(--panel)}
+.two2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 56px}
+dl{margin:0;border-top:2px solid var(--line)}
+dl div{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:4px 28px;padding:14px 0;border-bottom:2px solid var(--line)}
+dt{font-weight:700}dd{margin:0}
+code,pre,kbd{font-family:Menlo,Consolas,monospace;font-size:.88em}
+code{overflow-wrap:anywhere}
+.cell{background:#fff;color:#1b1f1d;border:3px solid var(--green);padding:14px 18px;display:inline-block;margin:0 0 14px;white-space:pre}
+.code{background:#07351f;color:#fff}
+.code .say{color:#e3efe9}
+pre{margin:18px 0 0;padding:20px;background:#04241480;border:1px solid #2c6149;overflow:auto;max-height:560px;font-size:14px;line-height:1.55;color:#eaf4ef;tab-size:2}
+footer{color:var(--soft);font-size:15px}
+@media(max-width:640px){.top .in,ol,.two2{grid-template-columns:minmax(0,1fr)}.mail{max-width:320px;margin-bottom:12px}dl div{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="in">
+<div>
+<h1>Send payment reminders from Google Sheets</h1>
+<p>List your invoices in a sheet. This free script emails each customer before and after the due date, and stops when you mark the invoice “Paid”.</p>
+<div class="row"><button class="copy">Copy the script</button><button class="two" id="save">Download as a file</button></div>
+<p class="say" role="status"></p>
+</div>
+<div class="mail" role="img" aria-label="Example reminder email to Maria about invoice INV-1001 for $480"><span>To: Maria</span><b>Invoice INV-1001 is overdue</b><p>Hi Maria,</p><p>Invoice INV-1001 for $480.00 is still unpaid. It was due on December 18, 2026. When can I expect the payment?</p></div>
+</div></header>
+
+<main>
+<section class="band"><div class="in"><h2>Set it up</h2>
+<ol>
+<li><h3>Paste the script</h3><p>Open a blank Google Sheet. Go to Extensions, then Apps Script. Delete what’s there and paste the script.</p></li>
+<li><h3>Change the lines at the top</h3><p>Add your business name and currency, then save. Leave <code>testMode</code> on <code>true</code> for now.</p></li>
+<li><h3>Run the setup</h3><p>Next to the Run button, choose <code>setUpReminders</code> and click Run. Google asks for permission the first time.</p></li>
+<li><h3>Add your invoices</h3><p>Refresh the sheet. You get a Reminders menu and an Invoices tab. Fill in one row per invoice and set its status to “Sent”. Leave the last two columns empty.</p></li>
+<li><h3>Send yourself a test</h3><p>Choose Reminders, then “Send reminders now”. In test mode every email comes to you and the sheet doesn’t change.</p></li>
+<li><h3>Go live</h3><p>Mark anyone who has paid as “Paid”. Change <code>testMode</code> to <code>false</code> and save. Then choose “Turn on daily reminders”.</p></li>
+</ol></div></section>
+
+<section class="band panel"><div class="in"><div class="two2">
+<div><h2>When emails go out</h2>
+<dl>
+<div><dt>3 days before</dt><dd>A quick note that the invoice is due</dd></div>
+<div><dt>1 day late</dt><dd>You haven’t seen the payment yet</dd></div>
+<div><dt>1 week late</dt><dd>When can you expect the payment?</dd></div>
+<div><dt>2 weeks late</dt><dd>Please pay this week, or reply</dd></div>
+</dl>
+<p style="margin-top:14px">After the fourth email the script stops. An old invoice gets one email, the one that fits today, not all four.</p></div>
+<div><h2>Settings</h2>
+<dl>
+<div><dt><code>business</code></dt><dd>Your name on the emails</dd></div>
+<div><dt><code>currency</code></dt><dd>The symbol before each amount</dd></div>
+<div><dt><code>tab</code></dt><dd>The tab with your invoices</dd></div>
+<div><dt><code>hour</code></dt><dd>When the daily run starts. <code>9</code> means between 9 and 10 am.</dd></div>
+<div><dt><code>steps</code></dt><dd>The four messages and when they go out. Keep them in date order.</dd></div>
+</dl>
+<p style="margin-top:14px">Change the words between the quote marks, but keep <code>{number}</code>, <code>{total}</code> and <code>{due}</code>. That’s where the invoice details go.</p></div>
+</div></div></section>
+
+<section class="band"><div class="in"><h2>Already using the invoice script?</h2>
+<p>Keep it. In Apps Script, click the plus sign next to Files, choose Script, and paste this one into the new file. Then run <code>setUpReminders</code> once.</p>
+<p>Both scripts use the same Invoices tab, and each reminder includes the PDF invoice. If you don’t have it yet, <a href="https://rowtodone.github.io/google-sheets-invoices/">get the invoice script</a>.</p>
+</div></section>
+
+<section class="band panel"><div class="in"><h2>What the permissions are for</h2>
+<dl>
+<div><dt>Email</dt><dd>Sends the reminders and your daily summary from your account.</dd></div>
+<div><dt>Google Sheets</dt><dd>Reads your invoices and fills in the last two columns. This access covers all your spreadsheets.</dd></div>
+<div><dt>Google Drive</dt><dd>Opens the PDF invoice so it can be attached. This access covers all your files, even if you don’t use PDFs.</dd></div>
+<div><dt>Running while you’re away</dt><dd>Checks the sheet each morning, once you turn on daily reminders.</dd></div>
+</dl>
+<p style="margin-top:20px">The script runs in your own Google account. It has no code that sends your data to us or to any other service. Google may warn that the app isn’t verified, because it’s your own private copy.</p>
+<p>Read the code below before you agree. If you’re not comfortable, try it in a separate Google account first.</p>
+</div></section>
+
+<section class="band"><div class="in"><h2>If something goes wrong</h2>
+<dl>
+<div><dt>Someone didn’t get a reminder</dt><dd>Check that the status is exactly “Sent”. If it is, they may not be due for one yet, or they already got it.</dd></div>
+<div><dt>“due date is not a real date”</dt><dd>Double-click the cell and pick the day from the calendar. If the calendar opens on the wrong day, go to File, then Settings, change the locale and type the dates again.</dd></div>
+<div><dt>“total is not a number”</dt><dd>Type a plain number, like <code>480</code>, with no words.</dd></div>
+<div><dt>“email is missing”</dt><dd>Add the customer’s address to that row.</dd></div>
+<div><dt>No Reminders menu</dt><dd>Run <code>setUpReminders</code> in Apps Script, refresh the sheet and wait a few seconds.</dd></div>
+<div><dt>It runs at the wrong hour</dt><dd>In Apps Script, open Project Settings and check the time zone.</dd></div>
+<div><dt>Emails stop going out</dt><dd>You may have reached Google’s daily limit: about 100 recipients a day on a personal Gmail account, tests included. <a href="https://developers.google.com/apps-script/guides/services/quotas">See Google’s current limits</a>.</dd></div>
+<div><dt>You want it to stop</dt><dd>Choose Reminders, then “Turn off daily reminders”.</dd></div>
+</dl>
+</div></section>
+
+<section class="band code" id="code"><div class="in"><h2>The script</h2>
+<div class="row"><button class="copy">Copy the script</button></div><p class="say" role="status"></p>
+<pre tabindex="0" aria-label="Script code"><code id="src" style="font-size:inherit;overflow-wrap:normal">// Automatic reminder emails for unpaid invoices in Google Sheets.
+// Works alone, or as a second file next to the invoice script.
+
+const REMINDER = {
+  testMode: true,                // true = every email goes to YOU, and the sheet is not changed
+  business: 'Your Business',
+  currency: '$',
+  tab: 'Invoices',
+  hour: 9,                       // daily run, between 9 and 10 am
+  // days: negative = before the due date, positive = after it. Keep them in order.
+  steps: [
+    { days: -3, subject: 'Invoice {number} is due on {due}',
+      text: 'A quick note that invoice {number} for {total} is due on {due}.' },
+    { days: 1, subject: 'Invoice {number} was due on {due}',
+      text: 'Invoice {number} for {total} was due on {due}, and I have not seen the payment yet.' },
+    { days: 7, subject: 'Invoice {number} is overdue',
+      text: 'Invoice {number} for {total} is still unpaid. It was due on {due}. When can I expect the payment?' },
+    { days: 14, subject: 'Please reply about invoice {number}',
+      text: 'Invoice {number} for {total} was due on {due} and is still unpaid. Please pay it this week, or reply so we can sort it out.' },
+  ],
+};
+
+// Run this once from the Apps Script editor
+function setUpReminders() {
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(REMINDER.tab);
+  if (!sheet) {
+    sheet = ss.insertSheet(REMINDER.tab);
+    sheet.getRange(1, 1, 1, 6).setValues([['Name', 'Email', 'Due Date', 'Status', 'Invoice #', 'Total']]);
+    sheet.setFrozenRows(1);
+  }
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  ['Last Reminder', 'Reminder #'].forEach(title =&gt; {
+    if (!headers.includes(title)) {
+      headers.push(title);
+      sheet.getRange(1, headers.length).setValue(title);
+    }
+  });
+
+  removeReminderTriggers('reminderMenu');
+  ScriptApp.newTrigger('reminderMenu').forSpreadsheet(ss).onOpen().create();
+}
+
+function reminderMenu() {
+  SpreadsheetApp.getUi()
+    .createMenu('Reminders')
+    .addItem('Send reminders now', 'sendRemindersNow')
+    .addItem('Turn on daily reminders', 'turnOnDailyReminders')
+    .addItem('Turn off daily reminders', 'turnOffDailyReminders')
+    .addToUi();
+}
+
+function sendRemindersNow() {
+  const ui = SpreadsheetApp.getUi();
+  if (!REMINDER.testMode) {
+    const answer = ui.alert('Send real reminders to customers now?', ui.ButtonSet.YES_NO);
+    if (answer !== ui.Button.YES) return;
+  }
+  const report = runReminders();
+  ui.alert(report.length ? report.join('\n') : 'Nobody needs a reminder today.');
+}
+
+function turnOnDailyReminders() {
+  removeReminderTriggers('dailyReminders');
+  ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(REMINDER.hour).create();
+  SpreadsheetApp.getUi().alert(REMINDER.testMode
+    ? 'Daily reminders are on, but test mode is still on too. Customers will not get anything.'
+    : 'Daily reminders are on.');
+}
+
+function turnOffDailyReminders() {
+  removeReminderTriggers('dailyReminders');
+  SpreadsheetApp.getUi().alert('Daily reminders are off.');
+}
+
+// The daily run. You get a short summary, but only when something happened.
+function dailyReminders() {
+  const report = runReminders();
+  if (!report.length) return;
+  MailApp.sendEmail({
+    to: Session.getEffectiveUser().getEmail(),
+    subject: 'Payment reminders: today\'s summary',
+    body: report.join('\n'),
+  });
+}
+
+function runReminders() {
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(1000)) return ['Reminders are already being sent.'];
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const sheet = ss.getSheetByName(REMINDER.tab);
+    if (!sheet) throw new Error('No tab named "' + REMINDER.tab + '"');
+    const [headers, ...rows] = sheet.getDataRange().getValues();
+    ['Name', 'Email', 'Due Date', 'Status', 'Invoice #', 'Total', 'Last Reminder', 'Reminder #'].forEach(title =&gt; {
+      if (!headers.includes(title)) throw new Error('Column "' + title + '" is missing');
+    });
+
+    const report = [];
+    rows.forEach((values, i) =&gt; {
+      const invoice = {};
+      headers.forEach((title, c) =&gt; { invoice[title] = values[c]; });
+      if (invoice['Status'] !== 'Sent') return;
+      try {
+        const line = remindOne(ss.getSpreadsheetTimeZone(), sheet, headers, invoice, i + 2);
+        if (line) report.push(line);
+      } catch (e) {
+        report.push('Row ' + (i + 2) + ' NOT sent: ' + e.message);
+      }
+    });
+    return report;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function remindOne(zone, sheet, headers, invoice, row) {
+  const due = invoice['Due Date'];
+  if (!(due instanceof Date)) throw new Error('due date is not a real date');
+
+  // Only the latest step that is due, so an old invoice never gets several emails at once
+  const now = new Date();
+  const late = dayNumber(now, zone) - dayNumber(due, zone);
+  const step = REMINDER.steps.filter(s =&gt; late &gt;= s.days).length;
+  if (step &lt;= (Number(invoice['Reminder #']) || 0)) return '';
+
+  if (!invoice['Email']) throw new Error('email is missing');
+  if (typeof invoice['Total'] !== 'number') throw new Error('total is not a number');
+
+  const details = {
+    number: invoice['Invoice #'],
+    due: Utilities.formatDate(due, zone, 'MMMM d, yyyy'),
+    total: REMINDER.currency + invoice['Total'].toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','),
+  };
+  const write = text =&gt; text.replace(/\{(number|due|total)\}/g, (_, key) =&gt; details[key]);
+  const message = REMINDER.steps[step - 1];
+
+  // Attach the PDF made by the invoice script, if there is one
+  const file = String(invoice['PDF'] || '').match(/[-\w]{25,}/);
+  MailApp.sendEmail({
+    to: REMINDER.testMode ? Session.getEffectiveUser().getEmail() : invoice['Email'],
+    name: REMINDER.business,
+    subject: write(message.subject),
+    body:
+      'Hi ' + invoice['Name'] + ',\n\n' +
+      write(message.text) + '\n\n' +
+      'If you have already paid, thank you, and please ignore this email.\n\n' +
+      'Thanks,\n' + REMINDER.business,
+    attachments: file ? [DriveApp.getFileById(file[0]).getBlob()] : [],
+  });
+
+  if (!REMINDER.testMode) {
+    sheet.getRange(row, headers.indexOf('Last Reminder') + 1).setValue(now);
+    sheet.getRange(row, headers.indexOf('Reminder #') + 1).setValue(step);
+    SpreadsheetApp.flush();
+  }
+
+  const isLast = step === REMINDER.steps.length;
+  return invoice['Name'] + ': reminder ' + step + ' for ' + details.total +
+    (REMINDER.testMode ? ' (test, sent to you)' : ' sent') +
+    (isLast ? '. That was the last one, so give them a call.' : '');
+}
+
+function dayNumber(date, zone) {
+  const [y, m, d] = Utilities.formatDate(date, zone, 'yyyy-MM-dd').split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86400000;
+}
+
+function removeReminderTriggers(name) {
+  ScriptApp.getProjectTriggers()
+    .filter(t =&gt; t.getHandlerFunction() === name)
+    .forEach(t =&gt; ScriptApp.deleteTrigger(t));
+}
+</code></pre></div></section>
+</main>
+<footer class="band"><div class="in"><p>The script can’t see your bank account, so mark invoices “Paid” when the money arrives. This script is made by Row to Done, which isn’t connected to Google.</p></div></footer>
+<script>{
+const src=document.getElementById('src').textContent;
+const tell=(b,t)=>{b.closest('.row').nextElementSibling.textContent=t};
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(src);tell(b,'Copied. Now paste it into Apps Script.')}
+  catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById('src'));const s=getSelection();s.removeAllRanges();s.addRange(r);
+    document.getElementById('code').scrollIntoView();tell(b,'The script is selected below. Press Ctrl+C or Cmd+C to copy it.')}
+}));
+document.getElementById('save').addEventListener('click',e=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src],{type:'text/plain'}));a.download='reminder-script.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);tell(e.target,'Downloaded as reminder-script.txt.')});
+}</script>
+</body></html>
